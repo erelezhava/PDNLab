@@ -5,7 +5,7 @@ measured results live in [DECISIONS.md](DECISIONS.md); the full plan, gates and
 estimates in [project-plan.md](project-plan.md). Update this file after each
 increment, in the same commit or pull request.
 
-Last updated: 2026-11-26, after the thin-copper mesh fix and the one-rail guard (review findings, not yet merged).
+Last updated: 2026-11-28, after the edge-contact short check (review finding, not yet merged); the thin-copper fix and the one-rail guard are merged.
 
 ## Where we are
 
@@ -57,7 +57,8 @@ after release 0.1.
 | 12 | Setup file (`setup.py`, TOML): sources and loads by pin groups, nets from the pins; `pdnlab-dc init` writes a form, `pdnlab-dc check` checks it | Merged, PR #35; a filled-in form for the private board accepted |
 | 12a | Project flow: `init` from the `.kicad_pcb` (exported by `kicad-cli` into `pdnlab/`), re-export when newer; pin wildcards `U1.*` | Merged, PR #37; wildcards found 5 hidden GND pins on the private board |
 | 13 | Solve with the refinement check; voltage and current-density maps (VTU and PNG), text/CSV summary (per-load voltage, per-pin and per-via currents, hot spots, losses); `pdnlab-dc run`; memory protection | Merged, PR #38; private board: 3.917 mV at 1 A, settled at scale 0.5, peak 7.1 GB, 547 s |
-| 10a | Fix from the 2026-11-26 review: thin copper refined with the scale and through junctions (`board_mesh.py`) | Branch `fix-thin-mesh-refinement`, not merged; neck case 6.1 % → 0.48 % low at scale 1; private board 3.917 → 3.918 mV, +2.3 % triangles, +10 % time |
+| 10a | Fix from the 2026-11-26 review: thin copper refined with the scale and through junctions (`board_mesh.py`) | Merged (with the one-rail guard); neck case 6.1 % → 0.48 % low at scale 1; private board 3.917 → 3.918 mV, +2.3 % triangles, +10 % time |
+| 10b | Fix from the 2026-11-26 review: copper of two nets touching (shared edge or point, closer than 1 µm) is a short (`copper_cleanup.py`) | Branch `fix-edge-contact`, not merged; private board passes (closest two-net copper 100 µm) |
 | P | Performance stage (below) | Next |
 | G | GND with several rails: one GND solve carrying every rail's return current | Planned, design to decide. Until then a setup with several rails is refused (2026-11-26) |
 | 14 | Release 0.1 gate run on the real test board | Planned, after P and G |

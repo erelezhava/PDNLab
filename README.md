@@ -14,8 +14,8 @@ Current support and limits:
   rails' return current (planned; see the [roadmap](docs/roadmap.md), increment G).
 - A board run needs the external Gmsh executable on `PATH` (see Setup).
 - Not checked yet: copper outside the board outline (KiCad's DRC catches it; the
-  importer does not read the outline), and copper of two nets that only touch
-  along an edge (an overlap is caught). Run KiCad's DRC first.
+  importer does not read the outline). Run KiCad's DRC first. Copper of two nets
+  overlapping or touching (closer than 1 µm) is refused as a short.
 - Results are for review, not sign-off: release 0.1 waits for its gates (see
   the [roadmap](docs/roadmap.md)).
 

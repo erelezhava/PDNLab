@@ -10,9 +10,12 @@ Erekle (2026-11-21 and 2026-11-22, see docs/DECISIONS.md):
   the contact model adds the barrel from d/2 to d/2 + t. A non-plated hole is cut at
   d/2. Holes are polygons with every vertex on the true circle and at most 1 µm chord
   error, the rule used for tracks and pads.
-* Copper of two different nets overlapping on one layer raises: it is a short (net
-  ties too, not supported yet). Copper with no net is its own group, net_id None, kept
-  but outside the DC solve; overlapping net copper raises, because its net is unknown.
+* Copper of two different nets overlapping or touching on one layer raises: it is a
+  short (net ties too, not supported yet). Touching is closer than ``CONTACT_GAP_M``
+  (1 µm, Erekle 2026-11-28): a shared edge or a single shared point has no overlap
+  area but is a short all the same. Copper with no net is its own group, net_id None,
+  kept but outside the DC solve; net copper overlapping or touching it raises, because
+  its net is unknown.
   A plated hole whose drilled wall reaches copper of another net raises for the same
   reason.
 * A plated hole must lie inside its own net's copper on every layer where it has pad
@@ -32,6 +35,7 @@ Not done here: barrels, contacts, islands, meshing, setup, solve.
 import math
 from dataclasses import dataclass
 
+import shapely
 from shapely import STRtree
 from shapely.affinity import translate
 from shapely.geometry import Polygon
@@ -44,6 +48,7 @@ from .track_outline import segment_outline
 
 HOLE_TOL_M = 1e-6          # chord error of hole outlines, as for tracks and pads
 AREA_LIMIT_M2 = 1e-12      # 1 µm²: overlaps, breakouts and pieces below this are not counted
+CONTACT_GAP_M = 1e-6       # 1 µm: copper of two nets closer than this touches (a short)
 
 SCOPE = ("Copper merged per net and layer into separate pieces, holes cut (plated at "
          "finished radius + plating, non-plated at their radius; a slot as a stadium of "
@@ -185,20 +190,30 @@ def clean_copper(board, plating_m):
 
 
 def _check_overlaps(layer_id, features):
-    """Raise for copper of two nets (no net counts as its own) overlapping on a layer."""
+    """Raise for copper of two nets (no net counts as its own) overlapping or touching
+    (closer than ``CONTACT_GAP_M``) on a layer."""
     if not features:
         return
-    tree = STRtree([f.geometry for f in features])
-    for i, j in zip(*tree.query([f.geometry for f in features], predicate="intersects")):
+    geometries = [f.geometry for f in features]
+    tree = STRtree(geometries)
+    pairs = tree.query(geometries, predicate="dwithin", distance=CONTACT_GAP_M)
+    for i, j in sorted(zip(*pairs)):
         a, b = features[i], features[j]
         if i < j and a.net_id != b.net_id:
+            tie = " (a net tie is not supported yet)" if None not in (a.net_id, b.net_id) else ""
+            what = f"{layer_id}: copper of {_net(a.net_id)} ({a.id}) and {_net(b.net_id)} ({b.id})"
             overlap = a.geometry.intersection(b.geometry)
             if overlap.area > AREA_LIMIT_M2:
-                tie = " (a net tie is not supported yet)" if None not in (a.net_id, b.net_id) else ""
-                raise ValueError(f"{layer_id}: copper of {_net(a.net_id)} ({a.id}) and "
-                                 f"{_net(b.net_id)} ({b.id}) overlaps by "
-                                 f"{overlap.area * 1e12:.3g} µm² at {_where(overlap)}: a short"
-                                 + tie)
+                raise ValueError(f"{what} overlaps by {overlap.area * 1e12:.3g} µm² at "
+                                 f"{_where(overlap)}: a short" + tie)
+            gap = a.geometry.distance(b.geometry)
+            along = a.geometry.boundary.intersection(b.geometry.buffer(CONTACT_GAP_M)).length
+            contact = (f"along {along * 1e3:.3g} mm" if along > 10 * CONTACT_GAP_M
+                       else "at a point")
+            raise ValueError(f"{what} touches {contact} (gap {gap * 1e6:.3g} µm, under "
+                             f"{CONTACT_GAP_M * 1e6:g} µm) at "
+                             f"{_where(shapely.shortest_line(a.geometry, b.geometry))}: a short"
+                             + tie)
 
 
 def hole_outline(drill, radius):

@@ -2896,3 +2896,48 @@ setup form asks for one rail per file.
 
 Not covered: `check` and `run` on Erekle's machine with a two-rail file (the same
 `bind_setup` call; not run).
+
+## 2026-11-28 — Fix: copper of two nets touching is a short (review finding P1)
+
+From the external review of 2026-11-26 (P1 "a shared edge between power and
+ground passes short detection"), confirmed in the code: `_check_overlaps` in
+`copper_cleanup.py` took intersecting pairs and raised only when the overlap
+area was above 1 µm². Two nets sharing an edge, or a single point, have zero
+overlap area, so a power strip lying against a GND strip along 10 mm passed
+cleanup and solved (the review measured a settled 3.284 V).
+
+Decided by Erekle (2026-11-28): copper of two nets closer than
+`CONTACT_GAP_M` = 1 µm touches and is a short, the same 1 µm as the chord-error
+rule, so polygon approximation of round copper cannot create or hide a contact;
+0 would miss a contact left as a 1e-12 m gap by rounding in the export. Pairs
+are found with the spatial index's `dwithin` query. Copper with no net is
+checked the same way (it counts as its own net). The error says which case:
+
+> F.Cu: copper of '+3V3' (test:a) and 'GND' (test:b) touches along 10 mm (gap
+> 0 µm, under 1 µm) at (x, y) mm: a short (a net tie is not supported yet)
+
+("at a point" when the contact is shorter than 10 µm; an overlap keeps its
+"overlaps by … µm²" message).
+
+Measured 2026-11-28 in Claude's workspace:
+
+- Private board export (cleanup only): passes before and after, 610 pieces from
+  2002 features, 1.3 s both times. Closest copper of two nets per layer: F.Cu
+  100.0 µm, B.Cu 100.5 µm, In1.Cu 250.5 µm, In2.Cu 250.5 µm, so at least 100
+  times the tolerance.
+- Full suite: 765 passed, 4 skipped (KiCad CLI and the private boards not
+  present). Four of the six new tests fail on the code before the change; the
+  other two (a 5 µm gap; the same net sharing an edge) pass before and after.
+
+Result / Recommendation: two nets touching along an edge or at a point, or
+closer than 1 µm, are now refused as a short; a DRC-clean real board is
+unaffected. Recommendation: merge.
+
+Tests: `tests/test_copper_cleanup.py`, on the thermal board plus two test
+rectangles: a shared 10 mm edge, one shared corner and a 0.5 µm gap raise
+(message checked); no-net copper touching net copper raises; a 5 µm gap passes;
+the same net sharing an edge merges into one piece.
+
+Not covered: a plated hole's drilled wall exactly tangent to another net's
+copper (the drill check still compares overlap area; a follow-up); copper
+outside the board outline (next increment).

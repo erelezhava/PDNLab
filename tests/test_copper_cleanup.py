@@ -193,6 +193,57 @@ def test_no_net_copper_overlapping_net_copper_raises(thermal):
         clean_copper(with_features(thermal, add=[blob]), PLATING)
 
 
+# Touching is a short too (review 2026-11-26): two nets sharing an edge or a single
+# point have no overlap area. Copper closer than CONTACT_GAP_M (1 µm) touches. The
+# test copper is placed off the board's own copper, at x = y = 0.5 m.
+
+def two_squares(net_b, dx, dy, w=10e-3, h=1e-3):
+    """+3V3 w × h at the origin of the test area, and net_b's w × h moved by (dx, dy)."""
+    x, y = 0.5, 0.5
+    a = CopperFeature("test:a", "+3V3", "F.Cu", "fill", box(x, y, x + w, y + h))
+    b = CopperFeature("test:b", net_b, "F.Cu", "fill", box(x + dx, y + dy, x + dx + w, y + dy + h))
+    return [a, b]
+
+
+def test_two_nets_sharing_an_edge_is_a_short(thermal):
+    # The review's case: two 10 mm strips, power and GND, long edges in contact.
+    with pytest.raises(ValueError) as error:
+        clean_copper(with_features(thermal, add=two_squares("GND", 0, 1e-3)), PLATING)
+    message = str(error.value)
+    assert message.startswith("F.Cu: copper of '+3V3' (test:a) and 'GND' (test:b) touches "
+                              "along 10 mm (gap 0 µm, under 1 µm) at (")
+    assert message.endswith("a short (a net tie is not supported yet)")
+
+
+def test_two_nets_touching_at_one_point_is_a_short(thermal):
+    with pytest.raises(ValueError, match=r"'\+3V3' \(test:a\) and 'GND' \(test:b\) touches "
+                                         r"at a point \(gap 0 µm, under 1 µm\) at \(510\.000, "
+                                         r"501\.000\) mm: a short"):
+        clean_copper(with_features(thermal, add=two_squares("GND", 10e-3, 1e-3)), PLATING)
+
+
+def test_a_gap_under_one_micrometre_is_a_short(thermal):
+    with pytest.raises(ValueError, match=r"touches along 10 mm \(gap 0\.5 µm, under 1 µm\)"):
+        clean_copper(with_features(thermal, add=two_squares("GND", 0, 1e-3 + 0.5e-6)), PLATING)
+
+
+def test_a_five_micrometre_gap_is_not_a_short(thermal):
+    clean = clean_copper(with_features(thermal, add=two_squares("GND", 0, 1e-3 + 5e-6)), PLATING)
+    assert {"test:a", "test:b"} <= {fid for p in clean.pieces for fid in p.feature_ids}
+
+
+def test_no_net_copper_touching_net_copper_raises(thermal):
+    with pytest.raises(ValueError, match=r"'\+3V3' \(test:a\) and no net \(test:b\) touches along"):
+        clean_copper(with_features(thermal, add=two_squares(None, 0, 1e-3)), PLATING)
+
+
+def test_same_net_copper_sharing_an_edge_merges(thermal):
+    clean = clean_copper(with_features(thermal, add=two_squares("+3V3", 0, 1e-3)), PLATING)
+    (piece,) = [p for p in clean.pieces if "test:a" in p.feature_ids]
+    assert "test:b" in piece.feature_ids
+    assert piece.geometry.area == pytest.approx(2 * 10e-3 * 1e-3, rel=1e-9)
+
+
 def test_plated_hole_breaking_out_of_its_copper_raises(thermal):
     # TP1's B.Cu pad shrunk to 0.5 mm radius: smaller than the 0.525 mm drilled wall.
     def shrink(f):
