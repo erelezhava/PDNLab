@@ -5,19 +5,21 @@ measured results live in [DECISIONS.md](DECISIONS.md); the full plan, gates and
 estimates in [project-plan.md](project-plan.md). Update this file after each
 increment, in the same commit or pull request.
 
-Last updated: 2026-11-26, after the thin-copper mesh fix and the one-rail guard (review findings, not yet merged).
+Last updated: 2026-12-11, after the thin-copper mesh fix and the one-rail guard merged (PR #45).
 
 ## Where we are
 
-Phase 2 (real boards). Increments 1 to 13 are merged: every kind of copper and
+Phase 2 (real boards). Increments 1 to 13 and 10a are merged: every kind of copper and
 hole in a KiCad 10 IPC-2581 export is read, checked against KiCad, assembled
 into one `BoardModel`, cleaned into pieces per net and layer with holes cut,
 meshed per net and built into a solvable network; a TOML setup file, generated
 as a form from the KiCad board by `pdnlab-dc init`, says what to simulate, and
 `pdnlab-dc run` solves power and GND, refines until settled and writes a
-summary, CSV tables, VTU fields and PNG maps, within a memory limit. First real
-result (private board, one rail at 1 A): 3.917 mV drop, settled at the first
-halving, 7.1 GB at its peak.
+summary, CSV tables, VTU fields and PNG maps, within a memory limit. Thin
+copper is now refined with the scale (10a), and a setup file is refused if it
+would have GND carry more than one rail, until increment G. First real result
+(private board, one rail at 1 A): 3.918 mV drop, settled at scale 0.5,
+7.1 GB at its peak.
 
 No release yet (Erekle, 2026-11-22: a great product first). Next is a
 performance stage, then GND with several rails, then the release 0.1 gate run.
@@ -57,9 +59,9 @@ after release 0.1.
 | 12 | Setup file (`setup.py`, TOML): sources and loads by pin groups, nets from the pins; `pdnlab-dc init` writes a form, `pdnlab-dc check` checks it | Merged, PR #35; a filled-in form for the private board accepted |
 | 12a | Project flow: `init` from the `.kicad_pcb` (exported by `kicad-cli` into `pdnlab/`), re-export when newer; pin wildcards `U1.*` | Merged, PR #37; wildcards found 5 hidden GND pins on the private board |
 | 13 | Solve with the refinement check; voltage and current-density maps (VTU and PNG), text/CSV summary (per-load voltage, per-pin and per-via currents, hot spots, losses); `pdnlab-dc run`; memory protection | Merged, PR #38; private board: 3.917 mV at 1 A, settled at scale 0.5, peak 7.1 GB, 547 s |
-| 10a | Fix from the 2026-11-26 review: thin copper refined with the scale and through junctions (`board_mesh.py`) | Branch `fix-thin-mesh-refinement`, not merged; neck case 6.1 % → 0.48 % low at scale 1; private board 3.917 → 3.918 mV, +2.3 % triangles, +10 % time |
+| 10a | Fix from the 2026-11-26 review: thin copper refined with the scale and through junctions (`board_mesh.py`) | Merged, PR #45; neck case 6.1 % → 0.48 % low at scale 1; private board 3.917 → 3.918 mV, +2.3 % triangles, +10 % time |
 | P | Performance stage (below) | Next |
-| G | GND with several rails: one GND solve carrying every rail's return current | Planned, design to decide. Until then a setup with several rails is refused (2026-11-26) |
+| G | GND with several rails: one GND solve carrying every rail's return current | Planned, design to decide. Until then a setup with several rails is refused (guard merged, PR #45) |
 | 14 | Release 0.1 gate run on the real test board | Planned, after P and G |
 
 Increments P, G and 14 are an outline, not yet agreed in detail; each is split
