@@ -2759,8 +2759,8 @@ Erekle's laptop.
 
 ## 2026-11-26 — Fix: thin copper was not refined (review finding P1, mesh halving)
 
-Found by the external review of 2026-11-26 (`docs/project-review-2026-11-26.md`,
-P1 "the first mesh halving can compare a thin conductor with itself") and checked
+Found by the external review of 2026-11-26 (not kept in this repo; P1 "the
+first mesh halving can compare a thin conductor with itself") and checked
 against the code at commit 3236ab0. Two separate faults in the thin-copper rule
 of `board_mesh.py`; both fixed in one increment (Erekle, 2026-11-26: fix as
 planned; option A for the second fault).
